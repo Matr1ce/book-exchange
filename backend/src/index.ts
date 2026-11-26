@@ -1,56 +1,60 @@
-import { z } from "zod";
+import dotenv from "dotenv";
+dotenv.config();
 
-const passwordRule = z
-  .string({ error: "Password must be a string" })
-  .min(6, "Password must be at least 6 characters long")
-  .refine((val) => Buffer.byteLength(val, "utf8") <= 72, {
-    message: "Password is too long (max 72 bytes)",
-  });
+import path from "path";
+import express from "express";
+import cors from "cors";
+import sequelize from "./config/database";
+import "./models";
+import { seedDatabase } from "./config/seed";
+import authRoutes from "./routes/auth.routes";
+import bookRoutes from "./routes/book.routes";
+import userRoutes from "./routes/user.routes";
+import { errorHandler } from "./middlewares/error.middleware";
 
-const uploadedPathRule = z
-  .string()
-  .trim()
-  .regex(/^\/uploads\/[a-zA-Z0-9._-]+$/);
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  console.error("FATAL ERROR: JWT_SECRET must be at least 32 characters long.");
+  process.exit(1);
+}
 
-export const registerSchema = z.object({
-  name: z
-    .string({ error: "Name must be a string" })
-    .trim()
-    .min(1, "Name is required")
-    .max(100),
-  email: z
-    .string({ error: "Email must be a string" })
-    .trim()
-    .toLowerCase()
-    .email("Invalid email"),
-  password: passwordRule,
+const app = express();
+const PORT = Number(process.env.PORT) || 5001;
+
+const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) =>
+    origin
+      .trim()
+      .replace(/^["']|["']$/g, "")
+      .replace(/\/+$/, ""),
+  )
+  .filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins }));
+app.use(express.json());
+app.use("/uploads", express.static(path.resolve(__dirname, "../uploads")));
+
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok" });
 });
 
-export const loginSchema = z.object({
-  email: z
-    .string({ error: "Email must be a string" })
-    .trim()
-    .toLowerCase()
-    .email("Invalid email"),
-  password: z
-    .string({ error: "Password must be a string" })
-    .min(1, "Password is required"),
-});
+app.use("/api/auth", authRoutes);
+app.use("/api/books", bookRoutes);
+app.use("/api/users", userRoutes);
 
-export const updateProfileSchema = z
-  .object({
-    name: z.string().trim().min(1, "Name cannot be empty").max(100).optional(),
-    email: z.string().trim().toLowerCase().email("Invalid email").optional(),
-    avatarUrl: z
-      .union([
-        z.string().trim().url("Invalid avatar URL"),
-        uploadedPathRule,
-        z.literal(""),
-        z.null(),
-      ])
-      .optional()
-      .transform((v) => (v === "" ? null : v)),
+app.use(errorHandler);
+
+sequelize
+  .authenticate()
+  .then(() => sequelize.sync())
+  .then(async () => {
+    console.log("PostgreSQL connected and synced successfully");
+    await seedDatabase();
+    app.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+    });
   })
-  .refine((data) => Object.keys(data).length > 0, {
-    message: "At least one field is required",
+  .catch((err) => {
+    console.error("Database startup error:", err);
+    process.exit(1);
   });
