@@ -7,10 +7,11 @@ import cors from "cors";
 import sequelize from "./config/database";
 import "./models";
 import { seedDatabase } from "./config/seed";
-import authRoutes from "./routes/auth.routes";
-import bookRoutes from "./routes/book.routes";
-import userRoutes from "./routes/user.routes";
-import { errorHandler } from "./middlewares/error.middleware";
+import authRoutes from "./modules/auth/auth.routes";
+import bookRoutes from "./modules/books/book.routes";
+import exchangeRoutes from "./modules/exchange/exchange.routes";
+import userRoutes from "./modules/users/user.routes";
+import { errorHandler } from "./shared/middlewares/error.middleware";
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   console.error("FATAL ERROR: JWT_SECRET must be at least 32 characters long.");
@@ -40,6 +41,7 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/books", bookRoutes);
+app.use("/api/exchange", exchangeRoutes);
 app.use("/api/users", userRoutes);
 
 app.use(errorHandler);

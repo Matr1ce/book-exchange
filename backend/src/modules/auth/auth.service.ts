@@ -1,7 +1,7 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { Book, ExchangeRequest, User } from "../models";
-import { AppError, UserRole } from "../types";
+import { Book, ExchangeRequest, User } from "../../models";
+import { AppError, UserRole } from "../../types";
 
 const DUMMY_HASH = bcrypt.hashSync("dummy_timing_protection", 10);
 

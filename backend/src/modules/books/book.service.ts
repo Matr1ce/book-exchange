@@ -1,8 +1,8 @@
 import { Op, Order, WhereOptions } from "sequelize";
-import { Book, ExchangeRequest, User } from "../models";
-import { AppError, UserRole } from "../types";
-import { sendEmail } from "../config/mailer";
-import { parsePositiveId } from "../utils/parseId";
+import { Book, ExchangeRequest, User } from "../../models";
+import { AppError, UserRole } from "../../types";
+import { sendEmail } from "../../config/mailer";
+import { parsePositiveId } from "../../shared/utils/parseId";
 
 interface ListBooksQuery {
   search?: string;

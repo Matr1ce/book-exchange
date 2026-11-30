@@ -1,7 +1,7 @@
 import bcrypt from "bcrypt";
-import { Book, User } from "../models";
-import { AppError, UserRole } from "../types";
-import { parsePositiveId } from "../utils/parseId";
+import { Book, User } from "../../models";
+import { AppError, UserRole } from "../../types";
+import { parsePositiveId } from "../../shared/utils/parseId";
 
 interface AdminCreateUserDto {
   name: string;

@@ -12,11 +12,12 @@ interface ExchangeRequestAttributes {
   requesterId: number;
   ownerId: number;
   offeredBooks: OfferedBook[];
+  emailSent: boolean;
 }
 
 type ExchangeRequestCreationAttributes = Optional<
   ExchangeRequestAttributes,
-  "id"
+  "id" | "emailSent"
 >;
 
 export class ExchangeRequest
@@ -28,6 +29,7 @@ export class ExchangeRequest
   declare requesterId: number;
   declare ownerId: number;
   declare offeredBooks: OfferedBook[];
+  declare emailSent: boolean;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -42,6 +44,11 @@ ExchangeRequest.init(
       type: DataTypes.JSONB,
       allowNull: false,
       defaultValue: [],
+    },
+    emailSent: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
     },
   },
   {

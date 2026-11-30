@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import multer from "multer";
-import { AppError } from "../types";
+import { AppError } from "../../types";
 
 interface KnownErr {
   name?: string;

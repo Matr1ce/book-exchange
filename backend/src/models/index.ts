@@ -1,5 +1,5 @@
 import { User } from "./user.model";
-import { Book } from "./book.model";
+import { Book } from "../modules/books/book.model";
 import { ExchangeRequest } from "./exchangeRequest.model";
 
 User.hasMany(Book, { foreignKey: "userId", as: "books", onDelete: "CASCADE" });

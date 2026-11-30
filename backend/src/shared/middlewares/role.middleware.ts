@@ -1,5 +1,5 @@
 import { Response, NextFunction } from "express";
-import { AuthRequest, UserRole } from "../types";
+import { AuthRequest, UserRole } from "../../types";
 
 export const requireRole = (...roles: UserRole[]) => {
   return (req: AuthRequest, res: Response, next: NextFunction): void => {

@@ -1,4 +1,4 @@
-import { AppError } from "../types";
+import { AppError } from "../../types";
 
 export const parsePositiveId = (raw: string | number, label = "ID"): number => {
   const id = Number(raw);

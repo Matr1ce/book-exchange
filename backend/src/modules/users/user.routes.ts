@@ -1,12 +1,12 @@
 import { Router } from "express";
-import { UserController } from "../controllers/user.controller";
-import { authenticate } from "../middlewares/auth.middleware";
-import { requireRole } from "../middlewares/role.middleware";
-import { validateBody } from "../middlewares/validate.middleware";
+import { UserController } from "./user.controller";
+import { authenticate } from "../../shared/middlewares/auth.middleware";
+import { requireRole } from "../../shared/middlewares/role.middleware";
+import { validateBody } from "../../shared/middlewares/validate.middleware";
 import {
   adminCreateUserSchema,
   adminUpdateUserSchema,
-} from "../validators/user.validator";
+} from "../../shared/validators/user.validator";
 
 const router = Router();
 

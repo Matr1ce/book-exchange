@@ -1,14 +1,14 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { AuthController } from "../controllers/auth.controller";
-import { authenticate } from "../middlewares/auth.middleware";
-import { validateBody } from "../middlewares/validate.middleware";
-import { uploadPhoto } from "../middlewares/upload.middleware";
+import { AuthController } from "./auth.controller";
+import { authenticate } from "../../shared/middlewares/auth.middleware";
+import { validateBody } from "../../shared/middlewares/validate.middleware";
+import { uploadPhoto } from "../../shared/middlewares/upload.middleware";
 import {
   loginSchema,
   registerSchema,
   updateProfileSchema,
-} from "../validators/auth.validator";
+} from "../../shared/validators/auth.validator";
 
 const router = Router();
 

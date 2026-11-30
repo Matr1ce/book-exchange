@@ -1,7 +1,7 @@
 import { Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import { AuthRequest, JwtPayload } from "../types";
-import { User } from "../models";
+import { AuthRequest, JwtPayload } from "../../types";
+import { User } from "../../models";
 
 export const authenticate = async (
   req: AuthRequest,
