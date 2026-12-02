@@ -1,24 +1,23 @@
-import React from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/layout/Layout";
 import { ProtectedRoute } from "./components/routing/ProtectedRoute";
-import { LoginPage } from "./pages/LoginPage";
-import { RegisterPage } from "./pages/RegisterPage";
-import { BooksPage } from "./pages/BooksPage";
-import { BookDetailPage } from "./pages/BookDetailPage";
-import { MyBooksPage } from "./pages/MyBooksPage";
 import { AdminPage } from "./pages/AdminPage";
+import { BookDetailPage } from "./pages/BookDetailPage";
+import { BooksPage } from "./pages/BooksPage";
+import { LoginPage } from "./pages/LoginPage";
+import { MyBooksPage } from "./pages/MyBooksPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { RegisterPage } from "./pages/RegisterPage";
 
-export const App: React.FC = () => {
+export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Navigate to="/books" replace />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
         <Route path="/books" element={<BooksPage />} />
         <Route path="/books/:id" element={<BookDetailPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
 
         <Route
           path="/me/books"
@@ -51,6 +50,6 @@ export const App: React.FC = () => {
       </Route>
     </Routes>
   );
-};
+}
 
 export default App;

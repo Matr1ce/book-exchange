@@ -1,73 +1,61 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { api } from "../lib/api";
-import type { AuthResponse, User } from "../types";
+import { useCallback, useEffect, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { authApi } from "../api/auth.api";
+import { AuthContext } from "../hooks/useAuth";
+import type { User, UserProfile } from "../types";
 
-interface AuthContextValue {
-  user: User | null;
-  isLoading: boolean;
-  isAuthenticated: boolean;
-  isAdmin: boolean;
-  login: (email: string, password: string) => Promise<User>;
-  register: (name: string, email: string, password: string) => Promise<User>;
-  logout: () => void;
-  updateUserState: (user: User) => void;
-}
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const hasToken = Boolean(localStorage.getItem("token"));
 
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+  const profileQuery = useQuery<UserProfile>({
+    queryKey: ["profile"],
+    queryFn: authApi.getMe,
+    enabled: hasToken,
+    retry: false,
+  });
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(() =>
-    Boolean(localStorage.getItem("token")),
+  const syncUser = useCallback(
+    (nextUser: User | null) => {
+      if (!nextUser) {
+        queryClient.removeQueries({ queryKey: ["profile"] });
+        return;
+      }
+
+      queryClient.setQueryData<UserProfile>(["profile"], (prev) =>
+        prev
+          ? { ...prev, ...nextUser }
+          : {
+              ...nextUser,
+              createdAt: new Date().toISOString(),
+              booksCount: 0,
+              receivedExchanges: [],
+              sentExchanges: [],
+            },
+      );
+    },
+    [queryClient],
   );
 
+  const logout = useCallback(() => {
+    localStorage.removeItem("token");
+    syncUser(null);
+  }, [syncUser]);
+
   useEffect(() => {
-    let active = true;
-    const token = localStorage.getItem("token");
-
-    if (token) {
-      api
-        .get<User>("/auth/me")
-        .then(({ data }) => {
-          if (!active) return;
-          setUser({
-            id: data.id,
-            name: data.name,
-            email: data.email,
-            role: data.role,
-            avatarUrl: data.avatarUrl,
-          });
-        })
-        .catch(() => {
-          if (!active) return;
-          localStorage.removeItem("token");
-          setUser(null);
-        })
-        .finally(() => {
-          if (active) setIsLoading(false);
-        });
-    }
-
     const handleForceLogout = () => {
-      setUser(null);
+      syncUser(null);
     };
 
     window.addEventListener("auth-logout", handleForceLogout);
-    return () => {
-      active = false;
-      window.removeEventListener("auth-logout", handleForceLogout);
-    };
-  }, []);
+    return () => window.removeEventListener("auth-logout", handleForceLogout);
+  }, [syncUser]);
 
   const login = async (email: string, password: string): Promise<User> => {
-    const { data } = await api.post<AuthResponse>("/auth/login", {
-      email,
-      password,
-    });
+    const data = await authApi.login(email, password);
     localStorage.setItem("token", data.token);
-    setUser(data.user);
+    syncUser(data.user);
+    void queryClient.invalidateQueries({ queryKey: ["profile"] });
     return data.user;
   };
 
@@ -76,48 +64,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     email: string,
     password: string,
   ): Promise<User> => {
-    const { data } = await api.post<AuthResponse>("/auth/register", {
-      name,
-      email,
-      password,
-    });
+    const data = await authApi.register(name, email, password);
     localStorage.setItem("token", data.token);
-    setUser(data.user);
+    syncUser(data.user);
+    void queryClient.invalidateQueries({ queryKey: ["profile"] });
     return data.user;
   };
 
-  const logout = () => {
-    localStorage.removeItem("token");
-    setUser(null);
-  };
-
-  const updateUserState = (updated: User) => {
-    setUser(updated);
-  };
+  const currentUser: User | null = profileQuery.data
+    ? {
+        id: profileQuery.data.id,
+        name: profileQuery.data.name,
+        email: profileQuery.data.email,
+        role: profileQuery.data.role,
+        avatarUrl: profileQuery.data.avatarUrl,
+      }
+    : null;
 
   return (
     <AuthContext.Provider
       value={{
-        user,
-        isLoading,
-        isAuthenticated: Boolean(user),
-        isAdmin: user?.role === "admin",
+        user: currentUser,
+        isLoading: hasToken && profileQuery.isLoading,
+        isAuthenticated: Boolean(currentUser),
+        isAdmin: currentUser?.role === "admin",
         login,
         register,
         logout,
-        updateUserState,
+        syncUser,
       }}
     >
       {children}
     </AuthContext.Provider>
   );
-};
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const useAuth = (): AuthContextValue => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error("useAuth must be used within AuthProvider");
-  }
-  return ctx;
-};
+}

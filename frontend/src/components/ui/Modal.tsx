@@ -1,15 +1,19 @@
-import React, { useEffect, useId } from "react";
+import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 
-interface ModalProps {
+export interface ModalProps {
   title: string;
   onClose: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
+  maxWidthClass?: string;
 }
 
-export const Modal: React.FC<ModalProps> = ({ title, onClose, children }) => {
-  const titleId = useId();
-
+export function Modal({
+  title,
+  onClose,
+  children,
+  maxWidthClass = "max-w-lg",
+}: ModalProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -20,21 +24,20 @@ export const Modal: React.FC<ModalProps> = ({ title, onClose, children }) => {
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]"
+      onClick={onClose}
     >
-      <div className="w-full max-w-md rounded-2xl border border-sand bg-ivory p-6 shadow-2xl">
-        <div className="mb-5 flex items-center justify-between border-b border-sand pb-4">
-          <h2 id={titleId} className="font-serif text-xl font-bold text-ink">
-            {title}
-          </h2>
+      <div
+        className={`w-full ${maxWidthClass} rounded-2xl border border-sand bg-ivory p-6 shadow-xl`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-serif text-xl font-bold text-ink">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Закрити вікно"
-            className="cursor-pointer rounded-full p-1.5 text-stone-400 transition-colors hover:bg-sand/60 hover:text-ink"
+            className="rounded-lg p-1.5 text-stone-500 transition-colors hover:bg-paper hover:text-ink"
           >
             <X className="h-5 w-5" />
           </button>
@@ -43,4 +46,4 @@ export const Modal: React.FC<ModalProps> = ({ title, onClose, children }) => {
       </div>
     </div>
   );
-};
+}

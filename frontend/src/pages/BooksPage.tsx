@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Search,
@@ -8,10 +8,12 @@ import {
   BookOpen,
   Plus,
 } from "lucide-react";
-import { useBooks, useDeleteBook } from "../hooks/useBooks";
-import { BookCard } from "../components/books/BookCard";
-import { useAuth } from "../context/AuthContext";
-import { getErrorMessage } from "../lib/api";
+import { getErrorMessage } from "../api/client";
+import { useBooks, useDeleteBook } from "../features/books/useBooks";
+import { BookCard } from "../features/books/BookCard";
+import { useAuth } from "../hooks/useAuth";
+import type { Book } from "../types";
+import { ConfirmModal } from "../components/ui/ConfirmModal";
 
 type SortOption =
   | "name:asc"
@@ -20,35 +22,13 @@ type SortOption =
   | "author:desc"
   | "createdAt:desc";
 
-const getPaginationItems = (
-  current: number,
-  total: number,
-): Array<number | "ellipsis"> => {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-
-  const pages: Array<number | "ellipsis"> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-
-  if (start > 2) pages.push("ellipsis");
-  for (let p = start; p <= end; p += 1) {
-    pages.push(p);
-  }
-  if (end < total - 1) pages.push("ellipsis");
-  pages.push(total);
-
-  return pages;
-};
-
-export const BooksPage: React.FC = () => {
+export function BooksPage() {
   const { user, isAuthenticated, isAdmin } = useAuth();
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sortOption, setSortOption] = useState<SortOption>("name:asc");
   const [page, setPage] = useState(1);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -73,20 +53,14 @@ export const BooksPage: React.FC = () => {
 
   const deleteBook = useDeleteBook();
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm("Видалити цю книгу?")) return;
+  const handleConfirmDelete = async () => {
+    if (!bookToDelete) return;
     setActionError(null);
-    setDeletingId(id);
     try {
-      const wasLastItemOnPage = data?.items.length === 1 && page > 1;
-      await deleteBook.mutateAsync(id);
-      if (wasLastItemOnPage) {
-        setPage((p) => Math.max(1, p - 1));
-      }
+      await deleteBook.mutateAsync(bookToDelete.id);
+      setBookToDelete(null);
     } catch (err) {
       setActionError(getErrorMessage(err, "Не вдалося видалити книгу"));
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -127,7 +101,6 @@ export const BooksPage: React.FC = () => {
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <input
             type="text"
-            aria-label="Пошук книг"
             value={searchInput}
             onChange={(e) => {
               setSearchInput(e.target.value);
@@ -141,7 +114,6 @@ export const BooksPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <ArrowUpDown className="h-4 w-4 shrink-0 text-stone-400" />
           <select
-            aria-label="Сортування книг"
             value={sortOption}
             onChange={(e) => {
               setSortOption(e.target.value as SortOption);
@@ -208,56 +180,52 @@ export const BooksPage: React.FC = () => {
                   key={book.id}
                   book={book}
                   canDelete={canDelete}
-                  isDeleting={deletingId === book.id}
-                  onDelete={handleDelete}
+                  isDeleting={
+                    deleteBook.isPending && bookToDelete?.id === book.id
+                  }
+                  onDelete={(id) => {
+                    const target =
+                      data.items.find((item) => item.id === id) ?? null;
+                    setBookToDelete(target);
+                  }}
                 />
               );
             })}
           </div>
 
           {data.totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
+            <div className="flex items-center justify-center gap-2 pt-4">
               <button
                 type="button"
-                onClick={() => setPage(Math.max(1, data.page - 1))}
-                disabled={data.page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-sand bg-ivory px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-sand/50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
                 <span>Назад</span>
               </button>
 
-              {getPaginationItems(data.page, data.totalPages).map(
-                (item, idx) =>
-                  item === "ellipsis" ? (
-                    <span
-                      key={`ellipsis-${idx}`}
-                      className="px-2 text-sm text-stone-400"
-                    >
-                      …
-                    </span>
-                  ) : (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setPage(item)}
-                      className={`h-9 min-w-9 cursor-pointer rounded-full px-2 text-sm font-semibold transition-colors ${
-                        item === data.page
-                          ? "bg-forest text-ivory"
-                          : "border border-sand bg-ivory text-stone-700 hover:bg-sand/50"
-                      }`}
-                    >
-                      {item}
-                    </button>
-                  ),
+              {Array.from({ length: data.totalPages }, (_, i) => i + 1).map(
+                (p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPage(p)}
+                    className={`h-9 w-9 cursor-pointer rounded-full text-sm font-semibold transition-colors ${
+                      p === data.page
+                        ? "bg-forest text-ivory"
+                        : "border border-sand bg-ivory text-stone-700 hover:bg-sand/50"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ),
               )}
 
               <button
                 type="button"
-                onClick={() =>
-                  setPage(Math.min(data.totalPages, data.page + 1))
-                }
-                disabled={data.page >= data.totalPages}
+                onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
+                disabled={page >= data.totalPages}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-sand bg-ivory px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-sand/50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>Далі</span>
@@ -267,6 +235,22 @@ export const BooksPage: React.FC = () => {
           )}
         </>
       )}
+
+      {bookToDelete && (
+        <ConfirmModal
+          title="Видалити книгу"
+          description={
+            <>
+              Видалити книгу <strong>&laquo;{bookToDelete.name}&raquo;</strong>{" "}
+              ({bookToDelete.author})? Цю дію неможливо скасувати.
+            </>
+          }
+          confirmLabel="Видалити"
+          isLoading={deleteBook.isPending}
+          onConfirm={handleConfirmDelete}
+          onClose={() => setBookToDelete(null)}
+        />
+      )}
     </div>
   );
-};
+}

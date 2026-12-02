@@ -1,18 +1,20 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Plus, BookOpen } from "lucide-react";
+import { getErrorMessage } from "../api/client";
 import {
   useMyBooks,
   useCreateBook,
   useUpdateBook,
   useDeleteBook,
-  type SaveBookInput,
-} from "../hooks/useBooks";
-import { BookCard } from "../components/books/BookCard";
-import { BookFormModal } from "../components/books/BookFormModal";
-import { getErrorMessage } from "../lib/api";
+  type SaveBookPayload,
+} from "../features/books/useBooks";
+import { BookCard } from "../features/books/BookCard";
+import { BookFormModal } from "../features/books/BookFormModal";
+import { ConfirmModal } from "../components/ui/ConfirmModal";
+import { Button } from "../components/ui/Button";
 import type { Book } from "../types";
 
-export const MyBooksPage: React.FC = () => {
+export function MyBooksPage() {
   const { data: books = [], isLoading, isError } = useMyBooks();
   const createBook = useCreateBook();
   const updateBook = useUpdateBook();
@@ -20,8 +22,8 @@ export const MyBooksPage: React.FC = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
+  const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
   const openCreateModal = () => {
@@ -36,13 +38,13 @@ export const MyBooksPage: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSave = async (input: SaveBookInput) => {
+  const handleSave = async (payload: SaveBookPayload) => {
     setModalError(null);
     try {
       if (editingBook) {
-        await updateBook.mutateAsync({ id: editingBook.id, input });
+        await updateBook.mutateAsync({ id: editingBook.id, payload });
       } else {
-        await createBook.mutateAsync(input);
+        await createBook.mutateAsync(payload);
       }
       setIsModalOpen(false);
       setEditingBook(null);
@@ -51,16 +53,14 @@ export const MyBooksPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm("Ви впевнені, що хочете видалити цю книгу?")) return;
+  const handleConfirmDelete = async () => {
+    if (!bookToDelete) return;
     setPageError(null);
-    setDeletingId(id);
     try {
-      await deleteBook.mutateAsync(id);
+      await deleteBook.mutateAsync(bookToDelete.id);
+      setBookToDelete(null);
     } catch (err) {
       setPageError(getErrorMessage(err, "Не вдалося видалити книгу"));
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -80,13 +80,10 @@ export const MyBooksPage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-ivory transition-colors hover:bg-forest-hover"
-        >
+        <Button type="button" onClick={openCreateModal}>
           <Plus className="h-4 w-4" />
           <span>Додати книгу</span>
-        </button>
+        </Button>
       </div>
 
       {pageError && (
@@ -118,13 +115,15 @@ export const MyBooksPage: React.FC = () => {
             Додайте першу книгу, щоб інші читачі бачили, чим ви готові
             обмінятися.
           </p>
-          <button
+          <Button
+            type="button"
+            variant="accent"
+            className="mt-5"
             onClick={openCreateModal}
-            className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-terracotta px-5 py-2.5 text-sm font-semibold text-ivory transition-colors hover:bg-terracotta-hover"
           >
             <Plus className="h-4 w-4" />
             <span>Додати першу книгу</span>
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -134,9 +133,12 @@ export const MyBooksPage: React.FC = () => {
               book={book}
               canEdit
               canDelete
-              isDeleting={deletingId === book.id}
+              isDeleting={deleteBook.isPending && bookToDelete?.id === book.id}
               onEdit={openEditModal}
-              onDelete={handleDelete}
+              onDelete={(id) => {
+                const target = books.find((item) => item.id === id) ?? null;
+                setBookToDelete(target);
+              }}
             />
           ))}
         </div>
@@ -155,6 +157,22 @@ export const MyBooksPage: React.FC = () => {
           onSubmit={handleSave}
         />
       )}
+
+      {bookToDelete && (
+        <ConfirmModal
+          title="Видалити книгу"
+          description={
+            <>
+              Ви впевнені, що хочете видалити книгу{" "}
+              <strong>&laquo;{bookToDelete.name}&raquo;</strong>?
+            </>
+          }
+          confirmLabel="Видалити"
+          isLoading={deleteBook.isPending}
+          onConfirm={handleConfirmDelete}
+          onClose={() => setBookToDelete(null)}
+        />
+      )}
     </div>
   );
-};
+}

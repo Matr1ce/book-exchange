@@ -1,227 +1,204 @@
-import React, { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   BookOpen,
-  Mail,
-  Repeat,
-  Trash2,
-  User as UserIcon,
   ExternalLink,
-  CheckCircle2,
+  Repeat,
+  User as UserIcon,
 } from "lucide-react";
-import { useBook, useDeleteBook, useRequestExchange } from "../hooks/useBooks";
-import { useAuth } from "../context/AuthContext";
-import { getErrorMessage, getImageUrl } from "../lib/api";
+import { getErrorMessage, getImageUrl } from "../api/client";
+import { useBook } from "../features/books/useBooks";
+import { useRequestExchange } from "../features/exchanges/useExchange";
+import { useAuth } from "../hooks/useAuth";
 import type { ExchangeResponse } from "../types";
+import { Button } from "../components/ui/Button";
 
-export const BookDetailPage: React.FC = () => {
+export function BookDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const { user, isAuthenticated, isAdmin } = useAuth();
-
+  const { user, isAuthenticated } = useAuth();
   const { data: book, isLoading, isError } = useBook(id);
-  const deleteBook = useDeleteBook();
   const requestExchange = useRequestExchange();
 
   const [exchangeSuccess, setExchangeSuccess] =
     useState<ExchangeResponse | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [exchangeError, setExchangeError] = useState<string | null>(null);
 
-  if (isLoading) {
-    return <div className="h-96 animate-pulse rounded-3xl bg-sand/60" />;
-  }
-
-  if (isError || !book) {
-    return (
-      <div className="rounded-2xl border border-sand bg-ivory p-10 text-center">
-        <p className="font-serif text-xl font-bold text-ink">
-          Книгу не знайдено
-        </p>
-        <Link
-          to="/books"
-          className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-forest hover:underline"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Повернутися до каталогу
-        </Link>
-      </div>
-    );
-  }
-
-  const photoSrc = getImageUrl(book.photo);
-  const isOwner = user?.id === book.userId;
-  const canDelete = isOwner || isAdmin;
+  const isOwner = Boolean(user && book && user.id === book.userId);
 
   const handleRequestExchange = async () => {
-    setActionError(null);
-    setExchangeSuccess(null);
+    if (!book) return;
+    setExchangeError(null);
     try {
-      const res = await requestExchange.mutateAsync(book.id);
-      setExchangeSuccess(res);
+      const response = await requestExchange.mutateAsync(book.id);
+      setExchangeSuccess(response);
     } catch (err) {
-      setActionError(
+      setExchangeError(
         getErrorMessage(err, "Не вдалося надіслати запит на обмін"),
       );
     }
   };
 
-  const handleDelete = async () => {
-    if (!window.confirm(`Видалити книгу "${book.name}"?`)) return;
-    setActionError(null);
-    try {
-      await deleteBook.mutateAsync(book.id);
-      navigate("/books");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Не вдалося видалити книгу"));
-    }
-  };
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-6">
+        <div className="h-8 w-36 animate-pulse rounded-full bg-sand/60" />
+        <div className="grid gap-8 rounded-3xl border border-sand bg-ivory p-6 md:grid-cols-2 md:p-8">
+          <div className="aspect-4/3 animate-pulse rounded-2xl bg-sand/60" />
+          <div className="space-y-4">
+            <div className="h-8 w-3/4 animate-pulse rounded-xl bg-sand/60" />
+            <div className="h-5 w-1/2 animate-pulse rounded-xl bg-sand/60" />
+            <div className="h-24 animate-pulse rounded-2xl bg-sand/60" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isError || !book) {
+    return (
+      <div className="mx-auto max-w-2xl rounded-3xl border border-red-200 bg-red-50 p-8 text-center">
+        <p className="font-serif text-xl font-bold text-red-900">
+          Книгу не знайдено
+        </p>
+        <p className="mt-2 text-sm text-red-700">
+          Можливо, її було видалено або посилання недійсне.
+        </p>
+        <Link
+          to="/books"
+          className="mt-5 inline-flex items-center gap-2 rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-ivory hover:bg-forest-hover"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Повернутися до каталогу</span>
+        </Link>
+      </div>
+    );
+  }
+
+  const photoUrl = getImageUrl(book.photo);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <Link
         to="/books"
-        className="inline-flex items-center gap-2 text-sm font-medium text-stone-500 transition-colors hover:text-forest"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-stone-600 transition-colors hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
-        <span>Повернутися до каталогу</span>
+        <span>Назад до каталогу</span>
       </Link>
 
-      <div className="overflow-hidden rounded-3xl border border-sand bg-ivory md:grid md:grid-cols-12">
-        <div className="flex items-center justify-center bg-[#ECE5D8] p-6 md:col-span-5">
-          {photoSrc ? (
-            <img
-              src={photoSrc}
-              alt={book.name}
-              className="max-h-96 w-full rounded-xl object-cover shadow-lg"
-            />
-          ) : (
-            <div className="flex h-80 w-full flex-col items-center justify-center rounded-xl bg-forest text-ivory">
-              <BookOpen className="mb-3 h-12 w-12 opacity-80" />
-              <span className="px-4 text-center font-serif text-base">
-                {book.name}
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-col justify-between p-7 sm:p-9 md:col-span-7">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-forest/10 px-3 py-1 text-xs font-semibold text-forest">
-                Доступна для обміну
-              </span>
-              {isOwner && (
-                <span className="rounded-full bg-terracotta/15 px-3 py-1 text-xs font-semibold text-terracotta">
-                  Ваше видання
-                </span>
-              )}
-            </div>
-
-            <p className="mt-4 text-xs font-semibold uppercase tracking-[0.16em] text-terracotta">
-              {book.author}
-            </p>
-            <h1 className="mt-1.5 font-serif text-3xl font-bold leading-tight text-ink">
-              {book.name}
-            </h1>
-
-            <div className="mt-6 space-y-2.5 rounded-2xl border border-sand bg-paper/70 p-4 text-sm text-stone-700">
-              <div className="flex items-center gap-2.5">
-                <UserIcon className="h-4 w-4 text-stone-400" />
-                <span>
-                  Власник:{" "}
-                  <strong className="text-ink">{book.owner?.name}</strong>
-                </span>
-              </div>
-              {book.owner?.email && (
-                <div className="flex items-center gap-2.5">
-                  <Mail className="h-4 w-4 text-stone-400" />
-                  <span>{book.owner.email}</span>
-                </div>
-              )}
-            </div>
-
-            {actionError && (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                {actionError}
+      <div className="grid gap-8 rounded-3xl border border-sand bg-ivory p-6 shadow-xs md:grid-cols-2 md:p-8">
+        <div className="overflow-hidden rounded-2xl border border-sand bg-paper">
+          <div className="aspect-4/3 w-full">
+            {photoUrl ? (
+              <img
+                src={photoUrl}
+                alt={book.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-stone-400">
+                <BookOpen className="h-12 w-12" />
+                <span className="text-sm font-medium">Зображення відсутнє</span>
               </div>
             )}
+          </div>
+        </div>
 
-            {exchangeSuccess && (
-              <div className="mt-4 rounded-2xl border border-forest/25 bg-forest/5 p-4 text-sm text-forest">
-                <div className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-forest" />
-                  <div>
-                    <p className="font-semibold">{exchangeSuccess.message}</p>
-                    <p className="mt-1 text-xs text-stone-600">
-                      Власнику надіслано ваші контакти та список ваших книг для
-                      обміну.
-                    </p>
-                    {exchangeSuccess.previewUrl && (
-                      <a
-                        href={exchangeSuccess.previewUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-terracotta underline hover:text-terracotta-hover"
-                      >
-                        <span>
-                          Відкрити надісланий email (Ethereal Preview)
-                        </span>
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    )}
-                  </div>
+        <div className="flex flex-col justify-between space-y-6">
+          <div className="space-y-4">
+            <span className="inline-block rounded-full bg-paper px-3 py-1 text-xs font-semibold uppercase tracking-wider text-forest ring-1 ring-sand">
+              Доступна для обміну
+            </span>
+
+            <h1 className="font-serif text-3xl font-bold leading-tight text-ink">
+              {book.name}
+            </h1>
+            <p className="text-lg font-medium text-stone-600">{book.author}</p>
+
+            {book.owner && (
+              <div className="flex items-center gap-3 rounded-2xl border border-sand bg-paper p-4">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-forest/10 text-forest">
+                  <UserIcon className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">
+                    Власник книги
+                  </p>
+                  <p className="text-sm font-semibold text-ink">
+                    {book.owner.name}
+                  </p>
+                  <p className="text-xs text-stone-500">{book.owner.email}</p>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-sand pt-5">
+          <div className="space-y-3 border-t border-sand pt-5">
+            {exchangeError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                {exchangeError}
+              </div>
+            )}
+
+            {exchangeSuccess && (
+              <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                <p className="font-semibold">
+                  {exchangeSuccess.message ||
+                    "Запит на обмін надіслано власнику книги!"}
+                </p>
+                {exchangeSuccess.previewUrl && (
+                  <a
+                    href={exchangeSuccess.previewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-forest underline hover:text-forest-hover"
+                  >
+                    <span>Відкрити лист у Ethereal Preview</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
+              </div>
+            )}
+
             {!isAuthenticated ? (
-              <Link
-                to="/login"
-                state={{ from: `/books/${book.id}` }}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-ivory transition-colors hover:bg-forest-hover"
-              >
-                <Repeat className="h-4 w-4" />
-                <span>Увійдіть, щоб запросити обмін</span>
-              </Link>
+              <div className="space-y-3">
+                <p className="text-sm text-stone-600">
+                  Увійдіть в акаунт, щоб запропонувати обмін власникові книги.
+                </p>
+                <Link
+                  to="/login"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-ivory hover:bg-forest-hover"
+                >
+                  <span>Увійти для обміну</span>
+                </Link>
+              </div>
             ) : isOwner ? (
-              <div className="flex-1 rounded-full border border-sand bg-paper px-4 py-3 text-center text-sm text-stone-500">
-                Не можна надіслати запит на обмін власної книги
+              <div className="rounded-xl border border-sand bg-paper px-4 py-3 text-sm text-stone-600">
+                Це ваша книга — запит на обмін власного видання не потрібен.
               </div>
             ) : (
-              <button
+              <Button
                 type="button"
-                onClick={handleRequestExchange}
+                variant="accent"
+                size="lg"
+                className="w-full"
                 disabled={requestExchange.isPending || Boolean(exchangeSuccess)}
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-terracotta px-5 py-3 text-sm font-semibold text-ivory transition-colors hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={handleRequestExchange}
               >
                 <Repeat className="h-4 w-4" />
                 <span>
                   {requestExchange.isPending
-                    ? "Надсилання email..."
+                    ? "Надсилання запиту..."
                     : exchangeSuccess
                       ? "Запит надіслано"
                       : "Запросити обмін"}
                 </span>
-              </button>
-            )}
-
-            {canDelete && (
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={deleteBook.isPending}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-60"
-              >
-                <Trash2 className="h-4 w-4" />
-                <span>Видалити</span>
-              </button>
+              </Button>
             )}
           </div>
         </div>
       </div>
     </div>
   );
-};
+}

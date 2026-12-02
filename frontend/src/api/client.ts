@@ -4,11 +4,11 @@ import type { ApiError } from "../types";
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5001/api";
 const SERVER_ORIGIN = API_URL.replace(/\/api\/?$/, "");
 
-export const api = axios.create({
+export const apiClient = axios.create({
   baseURL: API_URL,
 });
 
-api.interceptors.request.use((config) => {
+apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -16,7 +16,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-api.interceptors.response.use(
+apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     if (error.response?.status === 401) {

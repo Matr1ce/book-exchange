@@ -51,12 +51,17 @@ export interface AuthResponse {
   user: User;
 }
 
+export interface OfferedBook {
+  name: string;
+  author: string;
+}
+
 export interface ExchangeItem {
   id: number;
   bookId: number;
   requesterId: number;
   ownerId: number;
-  offeredBooks: Array<{ name: string; author: string }>;
+  offeredBooks: OfferedBook[];
   createdAt: string;
   book?: { id: number; name: string; author: string; photo: string | null };
   requester?: BookOwner;
